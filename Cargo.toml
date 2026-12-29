@@ -6,4 +6,9 @@ version = "0.1.0"
 license = "MIT OR Apache-2.0"
 edition = "2021"
 
+homepage = "https://github.com/SuperInstance/ternary-tensor-parallel"
+documentation = "https://docs.rs/ternary-tensor-parallel"
+readme = "README.md"
+keywords = ["ternary", "tensor", "parallel", "mathematics", "rust"]
+categories = ["mathematics", "science"]
 [dependencies]
