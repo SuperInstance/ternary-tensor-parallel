@@ -1,6 +1,6 @@
 # ternary-tensor-parallel
 
-Tensor parallelism for ternary models — split single layers across devices with column/row partitioning, all-gather, and reduce-scatter.
+Tensor parallelism for ternary models — the column/row partitioning, all-gather, and reduce-scatter of a single layer across ranks, simulated on the CPU.
 
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
@@ -10,7 +10,7 @@ Tensor parallelism for ternary models — split single layers across devices wit
 
 Pipeline parallelism splits layers *across* devices. But what if a single layer is too big for one device? A ternary attention layer with d_model=4096 has a 4096×4096 weight matrix — 16M trits, about 4 MB. That fits in SRAM. But d_model=65536? 4 GB per layer. One device can't hold it.
 
-Tensor parallelism splits *within* a layer. The weight matrix is partitioned along the column or row dimension, each device computes its chunk, and a communication primitive (all-gather or reduce-scatter) recombines the results. This crate simulates that entire flow on CPU — no GPUs needed.
+Tensor parallelism splits *within* a layer. The weight matrix is partitioned along the column or row dimension, each device computes its chunk, and a communication primitive (all-gather or reduce-scatter) recombines the results. This crate simulates that entire flow on CPU — no GPUs are involved, and no multi-device communication happens.
 
 ## The key insight
 
@@ -129,13 +129,13 @@ TensorParallelConfig::all_ranks(world_size) -> Vec<Self>
 | `column_parallel_matvec(chunk, input_chunk) -> Vec<i64>` | Partial matmul for column-parallel |
 | `row_parallel_matvec_reduce(chunks, input) -> Vec<i64>` | Combined matmul for row-parallel |
 
-## Real-world example
+## Worked example
 
-A data center runs a ternary transformer with d_model=8192 and 32 attention heads. Each head has a 256×256 weight matrix. With 4 GPUs using tensor parallelism:
+The following is a worked example of the partitioning scheme, computed in this crate on the CPU. A data center runs a ternary transformer with d_model=8192 and 32 attention heads. Each head has a 256×256 weight matrix. Splitting across 4 ranks:
 
-- **Column parallel on QKV projections**: Each GPU handles 8 heads (256×2048 → 4 chunks of 256×512). The input activations are split 4 ways; each GPU computes QKV for its 8 heads independently. All-gather reassembles the full QKV tensor.
-- **Row parallel on output projection**: The output weight is split by rows. Each GPU computes partial outputs for its 8 heads; reduce-scatter distributes the combined result.
-- **Exact reconstruction**: Because ternary matmul uses integer arithmetic, the 4-GPU result is *bit-identical* to the 1-GPU result. No FP16 accumulation error, no loss scaling.
+- **Column parallel on QKV projections**: Each rank handles 8 heads (256×2048 → 4 chunks of 256×512). The input activations are split 4 ways; each rank computes QKV for its 8 heads independently. All-gather reassembles the full QKV tensor.
+- **Row parallel on output projection**: The output weight is split by rows. Each rank computes partial outputs for its 8 heads; reduce-scatter distributes the combined result.
+- **Exact reconstruction**: Because ternary matmul uses integer arithmetic, the 4-rank result is *bit-identical* to the 1-rank result. No FP16 accumulation error, no loss scaling.
 
 ## Ecosystem connections
 
@@ -169,7 +169,7 @@ Handles uneven splits: when dimensions aren't divisible by `world_size`, the las
 cargo test
 ```
 
-13 tests: column split and reconstruction (2-way, 4-way, uneven), row split and reconstruction, all-gather roundtrip for all world sizes 1-4, reduce-scatter even and uneven distribution, column-parallel matmul matches full matmul, row-parallel matmul matches full matmul, config validation, single-device no-split passthrough, matrix get/set/row operations.
+16 tests: column split and reconstruction (2-way, 4-way, uneven), row split and reconstruction, all-gather roundtrip for all world sizes 1-4, reduce-scatter even and uneven distribution (and the empty case), column-parallel matmul matches full matmul, row-parallel matmul matches full matmul, config validation, single-device no-split passthrough, matrix get/set/row operations.
 
 ## License
 

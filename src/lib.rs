@@ -1,13 +1,16 @@
 //! # ternary-tensor-parallel
 //!
-//! Tensor parallelism for ternary models — split single layers across devices.
+//! Tensor parallelism for ternary models — the partitioning of a single layer
+//! across ranks.
 //!
 //! In tensor parallelism, individual weight matrices are partitioned across
-//! devices. Column parallelism splits along the output dimension; row
+//! ranks. Column parallelism splits along the output dimension; row
 //! parallelism splits along the input dimension. Communication primitives
 //! (`all_gather`, `reduce_scatter`) recombine or distribute results.
 //!
-//! This is a CPU-side simulation with no actual multi-device communication.
+//! This is a CPU-side simulation with no actual multi-device communication:
+//! the "ranks" are slices of one in-process matrix, and the collectives are
+//! plain array operations.
 
 /// A ternary weight value: -1, 0, or +1.
 pub type Ternary = i8;
